@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IntegrationMedic</title>
+<style>
+body{margin:0;background:#f2f5f7;color:#152d38;font:16px/1.5 system-ui}
+main,nav{max-width:920px;margin:auto;padding:20px}
+header{background:#102e3a;color:white}nav{display:flex;align-items:center;gap:10px}
+strong{font-size:20px;margin-right:auto}strong span{color:#58e1bd}
+small,th{font-size:12px;letter-spacing:1px;text-transform:uppercase}
+h1{line-height:1.2;margin:10px 0}h2{font-size:18px}
+section{background:white;border:1px solid #d5dfe4;border-radius:12px;margin:18px 0;padding:18px;overflow:auto}
+table{border-collapse:collapse;width:100%;text-align:left;white-space:nowrap;font-variant-numeric:tabular-nums}
+td,th{padding:10px;border-bottom:1px solid #e4eaed}
+button{background:#006b5d;color:white;border:0;border-radius:7px;padding:12px 17px;font-weight:600;cursor:pointer}
+#reset{background:transparent;border:1px solid #77909a}
+mark{color:#804100;background:#ffebc8;padding:5px 10px;border-radius:5px}
+.Conflict{color:#aa350d}.Matched{color:#006b5d}li{margin:6px 0}
+</style>
+<header><nav><strong><span>✚</span> IntegrationMedic</strong><small>Simulation</small><button id="reset">Reset</button></nav></header>
+<main>
+<small><select aria-label="Incident" disabled></select> · Order-to-Cash · <mark id="phase"></mark></small>
+<h1>Loading enterprise data…</h1>
+Salesforce → MuleSoft → SAP
+<section>
+<table><thead><tr><th>Order</th><th>Salesforce</th><th>SAP</th><th>Result</th><th>Action</th></tr></thead><tbody></tbody></table>
+<p id="summary" aria-live="polite"></p>
+<button id="action" hidden>Investigate orders</button>
+</section>
+<h2>Incident history</h2><ol></ol>
+<small>Synthetic data · Refreshing the page resets the simulation</small>
+</main>
+<script type="module">
+import {loadSnapshot} from './snapshot.mjs'
+import {investigate, approveReplay, classify} from './incident.mjs'
+let s
+const el = selector => document.querySelector(selector)
+const usd = cents => (cents/100).toLocaleString('en-US',{style:'currency',currency:'USD'})
+function render(){
+  const open = s.phase === 'open', review = s.phase === 'review'
+  el('h1').textContent = s.event + ' · ' + s.orders.length + ' orders · ' + usd(s.orders.reduce((sum,o)=>sum+o.cents,0))
+  el('#phase').textContent = s.phase
+  el('tbody').innerHTML = s.orders.map(o => {
+    const result = open ? 'Pending' : classify(s,o)
+    const sap = open ? 'Unchecked' : s.sap.filter(r => r.ref === o.ref).map(r => usd(r.cents)).join(', ') || '—'
+    const action = {Pending:'Investigate',Missing:s.phase === 'review' ? 'Replay' : 'Hold',Matched:'None',Conflict:'Manual review',Duplicate:'Manual review'}[result]
+    return '<tr><td>'+o.ref+'</td><td>'+usd(o.cents)+'</td><td>'+sap+'</td><td class="'+result+'">'+result+'</td><td>'+action+'</td></tr>'
+  }).join('')
+  el('#summary').textContent = open ? s.audit[0] :
+    review ? 'Proposed replay covers '+usd(s.plan.reduce((sum,o)=>sum+o.cents,0))+'. Hold conflicting records for manual review.' : s.audit.at(-1)
+  el('#action').hidden = !(open || review)
+  el('#action').textContent = open ? 'Investigate orders' : 'Approve replay of '+s.plan.length+' orders'
+  el('ol').replaceChildren(...s.audit.map(line => {
+    const item = document.createElement('li')
+    item.textContent = line
+    return item
+  }))
+}
+el('#action').onclick = () => {
+  if(s.phase === 'open') investigate(s)
+  else approveReplay(s)
+  render()
+}
+const picker = el('select')
+try {
+  const fixtures = await loadSnapshot(async name => {
+    const response = await fetch('./data/'+name+'.json')
+    if (!response.ok) throw Error(name)
+    return response.json()
+  })
+  const sessions = structuredClone(fixtures)
+  for (const item of fixtures) picker.add(new Option(item.id+' · '+item.flow))
+  picker.disabled = false
+  picker.onchange = () => { s = sessions[picker.selectedIndex]; render() }
+  el('#reset').onclick = () => {
+    sessions[picker.selectedIndex] = structuredClone(fixtures[picker.selectedIndex])
+    picker.onchange()
+  }
+  picker.onchange()
+} catch (error) {
+  el('h1').textContent = 'Data unavailable. Recovery disabled.'
+  el('#summary').textContent = 'Regenerate the datasets and reload from the local server.'
+  console.error(error)
+}
+</script>
+</html>
