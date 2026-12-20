@@ -59,6 +59,7 @@ export async function loadSnapshot(read) {
     const book = runbooks.get(i.runbookId)
     return {id:i.incidentId, flow:i.flowId, event:book.title, phase:'open',
       orders:[...refs.values()], sap:[...sap.values()].filter(r => refs.has(r.ref)),
+      book, logs:[...logs.values()].filter(row => row.flowId === i.flowId && refs.has(row.ref)),
       audit:[book.steps[0]]}
   })
 }

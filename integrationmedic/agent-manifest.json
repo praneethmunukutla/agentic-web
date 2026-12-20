@@ -1,0 +1,23 @@
+{
+  "brand": "IntegrationMedic",
+  "networks": [{
+    "name": "integrationmedic",
+    "front_man": "diagnostician",
+    "hocon": "./integrationmedic.network.json",
+    "description": "Investigate synthetic Salesforce to SAP order failures.",
+    "sample_queries": ["Diagnose INC-1042 and explain which orders can be replayed.", "Trace SO-4105 in INC-1042."]
+  }],
+  "llm_router": {
+    "base_url": "https://api.otari.ai/api/v1",
+    "byok_router": "https://api.otari.ai/api/v1",
+    "mock": false
+  },
+  "allowed_peers": [],
+  "peer_policy": {"mode":"closed","deny_origins":[]},
+  "theme": {"primary":"#006b5d"},
+  "actions": {
+    "version": 1,
+    "module": "./site-actions.mjs",
+    "agentTools": ["search_logs","get_transaction_history","calculate_business_impact","check_duplicate_orders","search_runbooks"]
+  }
+}

@@ -15,9 +15,13 @@ export function classify({sap}, order) {
 
 const missing = state => state.orders.filter(o => classify(state,o) === 'Missing')
 
+export function eligibleOrders(state) {
+  return state.event && state.event !== 'TIMEOUT' ? [] : missing(state)
+}
+
 export function investigate(state) {
   if (state.phase !== 'open') throw Error('Investigation already performed')
-  state.plan = state.event && state.event !== 'TIMEOUT' ? [] : missing(state).map(o => ({...o}))
+  state.plan = eligibleOrders(state).map(o => ({...o}))
   state.phase = state.plan.length ? 'review' : 'manual review'
   state.audit.push('Compared CRM references and amounts against SAP. Proposed replay of ' +
     (state.plan.map(o => o.ref).join(', ') || 'no orders') + '.')

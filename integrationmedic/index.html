@@ -5,7 +5,8 @@
 <title>IntegrationMedic</title>
 <style>
 body{margin:0;background:#f2f5f7;color:#152d38;font:16px/1.5 system-ui}
-main,nav{max-width:920px;margin:auto;padding:20px}
+body>main,body>header nav,.assistant{max-width:920px;margin:auto;padding:20px}
+@scope (body>header,body>main) {
 header{background:#102e3a;color:white}nav{display:flex;align-items:center;gap:10px}
 strong{font-size:20px;margin-right:auto}strong span{color:#58e1bd}
 small,th{font-size:12px;letter-spacing:1px;text-transform:uppercase}
@@ -17,6 +18,10 @@ button{background:#006b5d;color:white;border:0;border-radius:7px;padding:12px 17
 #reset{background:transparent;border:1px solid #77909a}
 mark{color:#804100;background:#ffebc8;padding:5px 10px;border-radius:5px}
 .Conflict{color:#aa350d}.Matched{color:#006b5d}li{margin:6px 0}
+}
+#agent-app:not(:empty){height:clamp(520px,72vh,840px);border:1px solid #d5dfe4}
+#evidence{white-space:pre-wrap;overflow-wrap:anywhere;max-height:300px;overflow:auto}
+.assistant{padding-top:0}
 </style>
 <header><nav><strong><span>✚</span> IntegrationMedic</strong><small>Simulation</small><button id="reset">Reset</button></nav></header>
 <main>
@@ -28,16 +33,47 @@ Salesforce → MuleSoft → SAP
 <p id="summary" aria-live="polite"></p>
 <button id="action" hidden>Investigate orders</button>
 </section>
+<details>
+<summary>Inspect diagnostic evidence</summary>
+<label>Order <select id="reference"></select></label>
+<pre id="evidence"></pre>
+</details>
 <h2>Incident history</h2><ol></ol>
 <small>Synthetic data · Refreshing the page resets the simulation</small>
 </main>
+<div class="assistant">
+<h2>Diagnostic assistant</h2>
+<p id="prompt"></p>
+<p>Read-only · AI model settings require your own key. Your provider receives your questions and tool results. Use synthetic information only.</p>
+<div id="agent-status" role="status">Loading assistant…</div>
+<div id="agent-app"></div>
+</div>
 <script type="module">
+import {selectIncident, evidence} from './site-actions.mjs'
 import {loadSnapshot} from './snapshot.mjs'
 import {investigate, approveReplay, classify} from './incident.mjs'
 let s
 const el = selector => document.querySelector(selector)
 const usd = cents => (cents/100).toLocaleString('en-US',{style:'currency',currency:'USD'})
+const reference = el('#reference')
+reference.onchange = () => {
+  const trace = evidence('get_transaction_history',s.id,reference.value).result
+  const impact = evidence('calculate_business_impact',s.id).result
+  el('#evidence').textContent = [
+    s.book.runbookId+' · '+s.book.steps.join(' → '),
+    'Eligible value '+usd(impact.replayCents)+' · '+(impact.replayRefs.join(', ') || 'No replay'),
+    trace.ref+' · '+trace.status+' · SAP '+(trace.sap.map(r=>r.sapId+' '+usd(r.cents)).join(', ') || 'No record'),
+    'Original events (UTC)',
+    ...trace.logs.map(r=>[r.at,r.logId,r.correlationId,r.event].join('  '))
+  ].join('\n')
+}
 function render(){
+  selectIncident(s)
+  el('#prompt').textContent = 'Try asking “Diagnose '+s.id+' and cite the evidence. Which orders need manual review?”'
+  const previous = reference.value
+  reference.replaceChildren(...s.orders.map(o => new Option(o.ref,o.ref)))
+  if (s.orders.some(o=>o.ref===previous)) reference.value = previous
+  reference.onchange()
   const open = s.phase === 'open', review = s.phase === 'review'
   el('h1').textContent = s.event + ' · ' + s.orders.length + ' orders · ' + usd(s.orders.reduce((sum,o)=>sum+o.cents,0))
   el('#phase').textContent = s.phase
@@ -78,10 +114,23 @@ try {
     picker.onchange()
   }
   picker.onchange()
+  startAssistant()
 } catch (error) {
+  el('#agent-status').textContent = 'Assistant unavailable.'
   el('h1').textContent = 'Data unavailable. Recovery disabled.'
   el('#summary').textContent = 'Regenerate the datasets and reload from the local server.'
   console.error(error)
+}
+async function startAssistant() {
+  try {
+    const {boot} = await import('./runtime/index.js')
+    await boot('#agent-app', {originUrl:new URL('./',import.meta.url).href,
+      sandboxWorkerUrl:new URL('./runtime/sandbox-worker.js',import.meta.url).href})
+    el('#agent-status').textContent = ''
+  } catch (error) {
+    el('#agent-status').textContent = 'Assistant unavailable. You can still inspect diagnostic evidence above.'
+    console.error(error)
+  }
 }
 </script>
 </html>

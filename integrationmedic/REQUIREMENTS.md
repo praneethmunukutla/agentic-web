@@ -8,7 +8,7 @@ This slice covers order creation only, using synthetic USD orders and a simulate
 
 ## What exists today
 
-The [simulator](incident.mjs) compares six in-memory orders, previews a replay, checks SAP again before writing and reports exceptions. One person can play both roles. Reset clears all changes and history. The generated datasets, role-specific views and agent integrations below are planned work.
+The [simulator](incident.mjs) compares six in-memory orders, previews a replay, checks SAP again before writing and reports exceptions. One person can play both roles. Reset clears all changes and history. The console loads generated data and offers a read-only diagnostic assistant. Separate operator roles and the ERP peer remain planned work.
 
 ## Operator workflow and acceptance criteria
 
@@ -46,4 +46,4 @@ The agent must cite log IDs and SAP lookup results, distinguish an observed time
 
 ## Next implementation milestone
 
-Build the seeded generator against [the data model](DATA_MODEL.md). Reproduce the baseline before increasing volume. Run the existing tests with `node --test integrationmedic/incident.test.mjs` from the repository root.
+Verify live provider responses against [the baseline](DATA_MODEL.md), then introduce the independent ERP peer. Run `node --test integrationmedic/*.test.mjs` from the repository root.
